@@ -1,8 +1,10 @@
 package com.dataobjects;
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.GregorianCalendar;
+import java.util.Locale;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -1359,6 +1361,9 @@ public class DACheckinDAO extends MVPGDAO {
 				+ " ORDER BY 1";
 		List resultList = db.selectAsList(selQry, 5);
 
+		String today = db.getCurrentDate();
+		String nowTime = new SimpleDateFormat("hh:mm a", Locale.US)
+				.format(new java.util.Date());
 		for (int i = 0; i < resultList.size(); i++) {
 			List tempList = (ArrayList) resultList.get(i);
 			String daCheckInID = tempList.get(0) == null ? ""
@@ -1371,11 +1376,22 @@ public class DACheckinDAO extends MVPGDAO {
 					: tempList.get(3).toString().trim();
 			String status = tempList.get(4) == null ? ""
 					: tempList.get(4).toString().trim();
+			boolean sameDay = clockInDate.equalsIgnoreCase(today);
+			String postedTime = sameDay ? nowTime : "12:00 AM";
 
 			List<String> upList = new ArrayList();
-			if ((RecordStatus.ACTIVE + "").equalsIgnoreCase(status))
+			if ((RecordStatus.ACTIVE + "").equalsIgnoreCase(status)) {
 				upList.add(buildStatusQry("DACHECKIN", "DACHECKINID",
 						daCheckInID, RecordStatus.POST, loginUser));
+				if (sameDay) {
+					upList.add("UPDATE DACHECKIN SET CLOCKINTIME="
+							+ db.getInsertDateFormat(
+									clockInDate + " " + nowTime,
+									db.ORACLE_MMSDDSYYYYSHHSMISAM)
+							+ " WHERE DACHECKINID=" + daCheckInID
+							+ " AND (CLOCKINTIME IS NULL OR TIME(CLOCKINTIME)='00:00:00')");
+				}
+			}
 
 			selQry = "SELECT DACHECKOUTID FROM DACHECKOUT WHERE DACHECKINID="
 					+ daCheckInID + " AND ENTITYID=" + entityID
@@ -1386,7 +1402,7 @@ public class DACheckinDAO extends MVPGDAO {
 				// DACheckout
 				daCheckoutID = db.getNextIDValue("DACHECKOUTID");
 				upList = daCheckoutDAO.buildMainQry(daCheckoutID, daCheckInID,
-						clockInDate, "", "1", "1", "1", "1", "", "1", "1", "1",
+						clockInDate, postedTime, "1", "1", "1", "1", "", "1", "1", "1",
 						"1", "1", "1", "", "", RecordStatus.ACTIVE, loginUser,
 						entityID, upList);
 
