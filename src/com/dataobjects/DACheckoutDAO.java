@@ -1,7 +1,9 @@
 package com.dataobjects;
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import com.beans.ErrorBean;
@@ -323,20 +325,42 @@ public class DACheckoutDAO extends DACheckinDAO {
 		boolean result = false;
 		List<String> upList = new ArrayList<String>();
 		String upQry = "";
-
-		if (checkoutTime.length() > 0) {
-			upQry = "UPDATE DACHECKOUT SET CLOCKOUTTIME="
-					+ db.getInsertDateFormat(checkoutTime, db.ORACLE_HHSMISAM)
-					+ ", UPDATE_USER=" + db.getInsertDBValue(loginUser)
-					+ ", UPDATE_DATE=" + db.getInsertSysdate() + ", STATUS="
-					+ db.getInsertDBValue(RecordStatus.POST)
-					+ " WHERE DACHECKOUTID IN (" + recordIDs + ") ";
-			upList.add(upQry);
-
-		} else {
-			upQry = buildStatusQry("DACHECKOUT", "DACHECKOUTID", recordIDs,
-					RecordStatus.POST, loginUser);
-			upList.add(upQry);
+		String today = db.getCurrentDate();
+		String nowTime = new SimpleDateFormat("hh:mm a", Locale.US)
+				.format(new java.util.Date());
+		String timeQry = "SELECT DACHECKOUTID, "
+				+ db.getSelectDate("CLOCKOUTTIME")
+				+ ", TIME(CLOCKOUTTIME) FROM DACHECKOUT WHERE STATUS!="
+				+ RecordStatus.DELETE
+				+ db.getIDInCondQuery(recordIDs, "DACHECKOUTID");
+		List timeRows = db.selectAsList(timeQry, 3);
+		for (int i = 0; i < timeRows.size(); i++) {
+			List row = (ArrayList) timeRows.get(i);
+			String checkoutID = row.get(0) == null ? ""
+					: row.get(0).toString().trim();
+			String clockoutDate = row.get(1) == null ? ""
+					: row.get(1).toString().trim();
+			String clockoutClock = row.get(2) == null ? ""
+					: row.get(2).toString().trim();
+			boolean midnight = clockoutClock.length() == 0
+					|| clockoutClock.startsWith("00:00:00");
+			if (checkoutID.matches("\\d+") && today.equalsIgnoreCase(clockoutDate)
+					&& midnight) {
+				upList.add("UPDATE DACHECKOUT SET CLOCKOUTTIME="
+						+ db.getInsertDateFormat(clockoutDate + " " + nowTime,
+								db.ORACLE_MMSDDSYYYYSHHSMISAM)
+						+ ", UPDATE_USER=" + db.getInsertDBValue(loginUser)
+						+ ", UPDATE_DATE=" + db.getInsertSysdate() + ", STATUS="
+						+ db.getInsertDBValue(RecordStatus.POST)
+						+ " WHERE DACHECKOUTID=" + checkoutID);
+			} else if (checkoutID.matches("\\d+")) {
+				upList.add(buildStatusQry("DACHECKOUT", "DACHECKOUTID",
+						checkoutID, RecordStatus.POST, loginUser));
+			}
+		}
+		if (timeRows.size() == 0 && recordIDs.trim().length() > 0) {
+			upList.add(buildStatusQry("DACHECKOUT", "DACHECKOUTID", recordIDs,
+					RecordStatus.POST, loginUser));
 		}
 
 		String selQry = "SELECT DACHECKINID FROM DACHECKOUT WHERE STATUS="
