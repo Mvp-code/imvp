@@ -105,6 +105,7 @@
       <button type="button" id="tabCover" onclick="rsTab('cover')">Coverage</button>
       <button type="button" id="tabRates" onclick="rsTab('rates')">Fleet rates</button>
       <button type="button" id="tabMsg" onclick="rsTab('msg')">Outreach</button>
+      <button type="button" id="tabSent" style="display:none" onclick="rsTab('sent')">Texts sent <b id="rsSmsBadge">0</b></button>
     </div>
   </div>
 
@@ -251,6 +252,17 @@ We would be happy to discuss a preferred-vendor arrangement for ongoing business
 
 Thank you,
 MVP Logistics LLC</div>
+  </div>
+
+  <div class="rs-panel" id="rsSent">
+    <h3>Location texts</h3>
+    <p id="rsSentSummary">No location texts sent yet.</p>
+    <div style="overflow:auto">
+      <table class="rs-tbl">
+        <thead><tr><th>When</th><th>DA</th><th>Mobile</th><th>Status</th><th>Sent by</th><th>Message</th></tr></thead>
+        <tbody id="rsSentRows"></tbody>
+      </table>
+    </div>
   </div>
 </div>
 
@@ -657,6 +669,9 @@ function rsLoadDas() {
   var box = document.getElementById('rsSmsBox');
   if (open) open.style.display = '';
   if (box) box.classList.add('on');
+  var sentTab = document.getElementById('tabSent');
+  if (sentTab) sentTab.style.display = '';
+  rsLoadSmsLog();
   var xhr = new XMLHttpRequest();
   xhr.open('POST', '../servlet/MVPGServlet', true);
   xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
@@ -691,6 +706,7 @@ function rsSendSms() {
     var ok = /<status>success<\/status>/.test(txt);
     var mesg = /<mesg>([^<]*)<\/mesg>/.exec(txt);
     rsToast(mesg && mesg[1] ? mesg[1].replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>') : (ok ? 'SMS sent' : 'SMS was not sent'), ok);
+    if (ok) rsLoadSmsLog();
   };
   xhr.onerror = function(){ btn.disabled = false; rsToast('SMS was not sent', false); };
   xhr.send('submitType=10&controller=RoadsideAssistance&requestType=sendLocationSMS'
@@ -832,15 +848,42 @@ function rsFocus(id) {
   }
 }
 
+function rsLoadSmsLog() {
+  if (!RS_SMS_ON || typeof getEntityParams !== 'function') return;
+  var xhr = new XMLHttpRequest();
+  xhr.open('POST', '../servlet/MVPGServlet', true);
+  xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+  xhr.onload = function(){
+    var data = {count:0,sent:0,failed:0,rows:[]};
+    try { data = JSON.parse(xhr.responseText || '{}'); } catch (e) {}
+    var badge = document.getElementById('rsSmsBadge');
+    if (badge) badge.textContent = String(data.count || 0);
+    var summary = document.getElementById('rsSentSummary');
+    if (summary) summary.textContent = (data.count || 0) + ' text' + ((data.count || 0) === 1 ? '' : 's') + ' sent · ' + (data.sent || 0) + ' delivered or queued · ' + (data.failed || 0) + ' failed';
+    var body = document.getElementById('rsSentRows');
+    if (!body) return;
+    if (!data.rows || !data.rows.length) {
+      body.innerHTML = '<tr><td colspan="6">No location texts sent yet.</td></tr>';
+      return;
+    }
+    body.innerHTML = data.rows.map(function(row){
+      return '<tr><td>' + rsEsc(row.when) + '</td><td>' + rsEsc(row.name || '—') + '</td><td>' + rsEsc(row.phone) + '</td><td>' + rsEsc(row.status) + '</td><td>' + rsEsc(row.by) + '</td><td style="white-space:pre-wrap;min-width:240px">' + rsEsc(row.message) + '</td></tr>';
+    }).join('');
+  };
+  xhr.send('submitType=10&controller=RoadsideAssistance&requestType=locationSmsLog' + getEntityParams());
+}
 function rsTab(which) {
   document.getElementById('rsMapStage').style.display = which === 'map' ? '' : 'none';
   document.getElementById('rsCover').classList.toggle('on', which === 'cover');
   document.getElementById('rsRates').classList.toggle('on', which === 'rates');
   document.getElementById('rsMsg').classList.toggle('on', which === 'msg');
+  document.getElementById('rsSent').classList.toggle('on', which === 'sent');
   document.getElementById('tabMap').classList.toggle('on', which === 'map');
   document.getElementById('tabCover').classList.toggle('on', which === 'cover');
   document.getElementById('tabRates').classList.toggle('on', which === 'rates');
   document.getElementById('tabMsg').classList.toggle('on', which === 'msg');
+  document.getElementById('tabSent').classList.toggle('on', which === 'sent');
+  if (which === 'sent') rsLoadSmsLog();
   if (which === 'map' && rsMap) setTimeout(function(){ rsMap.invalidateSize(); }, 60);
 }
 

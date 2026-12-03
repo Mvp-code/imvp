@@ -21,6 +21,8 @@ public class RoadsideAssistanceDAO extends MVPGDAO {
 			return daPhones(entityID);
 		if ("sendLocationSMS".equalsIgnoreCase(requestType))
 			return sendLocationSMS(requestMap, loginUser, entityID);
+		if ("locationSmsLog".equalsIgnoreCase(requestType))
+			return locationSmsLog(entityID);
 		return "";
 	}
 
@@ -130,6 +132,57 @@ public class RoadsideAssistanceDAO extends MVPGDAO {
 		return statusXml("success", "Sent to " + who);
 	}
 
+	private String locationSmsLog(String entityID) throws Exception {
+		if (entityID == null || !entityID.matches("\\d+"))
+			return "{\"count\":0,\"sent\":0,\"failed\":0,\"rows\":[]}";
+		String selQry = "SELECT A.SMSTRANSACTIONID, "
+				+ db.getSelectDateTime("A.CREATE_DATE")
+				+ ", IFNULL(B.FULLNAME,''), A.TONUMBER, A.MESSAGESTATUS, "
+				+ "A.MESSAGE, IFNULL(A.CREATE_USER,'') FROM SMSTRANSACTION A "
+				+ "LEFT JOIN EMPLOYEE B ON A.EMPLOYEEID=B.EMPLOYEEID "
+				+ "WHERE A.ENTITYID=" + entityID
+				+ " AND A.MODULE='RoadsideAssistance' AND A.STATUS="
+				+ RecordStatus.ACTIVE
+				+ " ORDER BY A.SMSTRANSACTIONID DESC LIMIT 200";
+		List resultList = db.selectAsList(selQry, 7);
+		int sent = 0, failed = 0;
+		StringBuilder rows = new StringBuilder();
+		for (int i = 0; i < resultList.size(); i++) {
+			List row = (ArrayList) resultList.get(i);
+			String when = text(row, 1);
+			String name = text(row, 2);
+			String phone = text(row, 3);
+			String status = text(row, 4);
+			String message = text(row, 5);
+			String by = text(row, 6);
+			if (isFailedSms(status))
+				failed++;
+			else
+				sent++;
+			if (rows.length() > 0)
+				rows.append(',');
+			rows.append("{\"when\":\"").append(jsonEsc(when))
+					.append("\",\"name\":\"").append(jsonEsc(name))
+					.append("\",\"phone\":\"").append(jsonEsc(phone))
+					.append("\",\"status\":\"").append(jsonEsc(status))
+					.append("\",\"by\":\"").append(jsonEsc(by))
+					.append("\",\"message\":\"").append(jsonText(message))
+					.append("\"}");
+		}
+		return "{\"count\":" + resultList.size() + ",\"sent\":" + sent
+				+ ",\"failed\":" + failed + ",\"rows\":[" + rows + "]}";
+	}
+
+	private boolean isFailedSms(String status) {
+		String value = status == null ? "" : status.toLowerCase();
+		return value.length() == 0 || value.contains("fail")
+				|| value.contains("undeliver") || "mobile".equals(value);
+	}
+
+	private String text(List row, int index) {
+		return row.get(index) == null ? "" : row.get(index).toString().trim();
+	}
+
 	private String digits(String value) {
 		return value == null ? "" : value.replaceAll("\\D", "");
 	}
@@ -137,6 +190,11 @@ public class RoadsideAssistanceDAO extends MVPGDAO {
 	private String jsonEsc(String value) {
 		return value.replace("\\", "\\\\").replace("\"", "\\\"")
 				.replace("\r", " ").replace("\n", " ");
+	}
+
+	private String jsonText(String value) {
+		return value.replace("\\", "\\\\").replace("\"", "\\\"")
+				.replace("\r", "").replace("\n", "\\n");
 	}
 
 	private String statusXml(String status, String mesg) {
