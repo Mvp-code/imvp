@@ -56,6 +56,7 @@ String moduleArray[][] = new String[][] {
   {"DA Checkins",     "DACheckin",         "<i class='fa fa-sign-in' aria-hidden='true'></i>"},
   {"DA Confirmations","DAStatus",          "<i class='fa fa-check-circle' aria-hidden='true'></i>"},
   {"DA Checkouts",    "DACheckout",        "<i class='fa fa-sign-out' aria-hidden='true'></i>"},
+  {"SMS",             "GenericSMS",        "<i class='fa fa-comments' aria-hidden='true'></i>"},
   {"Phones",          "AdminPhones",       "<i class='fa fa-mobile' aria-hidden='true'></i>"},
   {"Gas Cards",       "AdminGasCard",      "<i class='fa fa-id-card' aria-hidden='true'></i>"},
   {"Dispatcher Tasks","jsp:DispatcherTaskBoard", "<i class='fa fa-tasks' aria-hidden='true'></i>"},
@@ -65,7 +66,6 @@ String moduleArray[][] = new String[][] {
   {"Availability",    "EmployeeAvailability","<i class='fa fa-clock-o' aria-hidden='true'></i>"},
   {"Daily Status",    "jsp:DailyStatus",   "<i class='fa fa-clipboard' aria-hidden='true'></i>"},
   {"DA Tasks",        "DATask",            "<i class='fa fa-check-square-o' aria-hidden='true'></i>"},
-  {"SMS",             "GenericSMS",        "<i class='fa fa-comments' aria-hidden='true'></i>"},
 
   {"section:Employees", "", ""},
   {"Dispatcher Schedule","jsp:DispatcherSchedule", "<i class='fa fa-calendar-check-o' aria-hidden='true'></i>"},
