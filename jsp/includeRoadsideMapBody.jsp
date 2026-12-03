@@ -57,6 +57,13 @@
 .rs-chip{border:1px solid #E4E8F0;background:#fff;border-radius:999px;padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer;color:#475569}
 .rs-chip.on{background:#0f172a;border-color:#0f172a;color:#fff}
 .rs-list{flex:1;overflow:auto;padding:6px}
+.rs-sms{display:none;border-top:1px solid #E4E8F0;padding:8px 10px 10px;background:#F8FAFC}
+.rs-sms.on{display:block}
+.rs-sms select,.rs-sms input,.rs-sms textarea{width:100%;box-sizing:border-box;border:1px solid #E4E8F0;border-radius:7px;padding:6px 8px;font-size:12.5px;margin-top:6px;font-family:inherit;background:#fff}
+.rs-sms textarea{min-height:120px;resize:vertical}
+.rs-sms-row{display:flex;gap:6px;align-items:center;margin-top:6px}
+.rs-sms-pick{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#15803D;margin-right:6px}
+.rs-card.sms{border-color:#15803D;background:#F0FDF4}
 .rs-card{border:1px solid #EEF1F6;border-radius:9px;padding:10px 11px;margin:0 4px 7px;cursor:pointer}
 .rs-card:hover,.rs-card.on{border-color:#0f172a;background:#F8FAFC}
 .rs-card .nm{font-weight:700;color:#0F172A;font-size:13.5px}
@@ -121,6 +128,7 @@
         <a class="btn2" href="https://lsphelp.iconnectdata.com/approved-locations/" target="_blank" rel="noopener" title="Search WEX approved pumps by station code (DNK7)">Search approved fuel</a>
         <a class="btn2" id="rsGasMaps" href="https://www.google.com/maps/search/gas+stations/@40.72,-74.68,11z" target="_blank" rel="noopener">Search gas on Maps</a>
         <button type="button" class="btn2 primary" id="rsAddBtn" onclick="rsToggleAdd()">Add to map</button>
+        <button type="button" class="btn2" id="rsSmsOpen" style="display:none" onclick="rsSmsOpen()">Text locations</button>
       </div>
       <div class="rs-add" id="rsAddBox">
         <div class="rs-note" style="margin:0">Gas needs an address. Roadside needs a phone number.</div>
@@ -148,6 +156,17 @@
         <span><span class="rs-dot" style="background:#0F766E"></span>Gained north fuel</span>
       </div>
       <div class="rs-list" id="rsList"></div>
+      <div class="rs-sms" id="rsSmsBox">
+        <div class="rs-note" style="margin:0"><b id="rsSmsCount">0</b> location(s) selected. The text includes the address, Maps link, and Waze link.</div>
+        <select id="rsSmsEmp" onchange="rsSmsPickDa()"><option value="">Select DA</option></select>
+        <input id="rsSmsPhone" inputmode="tel" placeholder="DA mobile" maxlength="20">
+        <textarea id="rsSmsBody" placeholder="Select one or more locations"></textarea>
+        <div class="rs-sms-row">
+          <button type="button" class="btn2" onclick="rsSmsSelectFuel()">Select shown gas</button>
+          <button type="button" class="btn2" onclick="rsSmsClear()">Clear</button>
+          <button type="button" class="btn2 primary" id="rsSmsSend" onclick="rsSendSms()">Send SMS</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -339,6 +358,8 @@ var rsMap, rsMarkers = {}, rsSel = null;
 var RS_STORE = 'mvpx_rs_map_v1';
 var RS_HIDDEN = [];
 var RS_CUSTOM = [];
+var RS_SMS_ON = <%= "yes".equals(String.valueOf(request.getAttribute("rsSmsEnabled"))) %>;
+var RS_SMS_IDS = [];
 
 function rsLoadStore() {
   try {
@@ -474,6 +495,7 @@ function rsPopup(item) {
   if (item.phone) bits += '<a class="btn2 primary" href="' + rsTel(item.phone) + '">Call</a>';
   bits += '<a class="btn2" target="_blank" rel="noopener" href="' + rsMapsUrl(item) + '">Maps</a>';
   bits += '<a class="btn2" target="_blank" rel="noopener" href="' + rsWazeUrl(item) + '">Waze</a>';
+  if (RS_SMS_ON) bits += '<button type="button" class="btn2" onclick="rsSmsToggle(\'' + item.id + '\', true)">Text</button>';
   bits += '<button type="button" class="btn2" onclick="rsRemove(\'' + item.id + '\')">Remove</button></div></div>';
   return bits;
 }
@@ -487,7 +509,9 @@ function rsCard(item) {
   else if (item.allowed) pills += '<span class="rs-pill ok">WEX DNK7</span>';
   if (item.hours) pills += '<span class="rs-pill info">' + rsEsc(item.hours) + '</span>';
   (item.services || []).forEach(function(s){ pills += '<span class="rs-pill">' + rsEsc(s) + '</span>'; });
+  var picked = RS_SMS_IDS.indexOf(item.id) >= 0;
   var acts = '';
+  if (RS_SMS_ON) acts += '<label class="rs-sms-pick" onclick="event.stopPropagation()"><input type="checkbox" ' + (picked ? 'checked ' : '') + 'onchange="rsSmsToggle(\'' + item.id + '\', this.checked)"> Text</label>';
   if (item.phone) acts += '<a class="btn2 primary" href="' + rsTel(item.phone) + '" onclick="event.stopPropagation()">Call</a>';
   acts += '<button type="button" class="btn2" onclick="event.stopPropagation();rsRemove(\'' + item.id + '\')">Remove</button>';
   var thumb = item.kind === 'fuel'
@@ -496,7 +520,7 @@ function rsCard(item) {
   var meta = item.kind === 'fuel'
     ? rsEsc(item.address || 'No address') + (item.phone ? '<br>' + rsEsc(item.phone) : '')
     : rsEsc(item.phone || 'No phone') + (item.address ? '<br>' + rsEsc(item.address) : '');
-  return '<div class="rs-card' + (rsSel === item.id ? ' on' : '') + '" data-id="' + item.id + '" onclick="rsFocus(\'' + item.id + '\')">'
+  return '<div class="rs-card' + (rsSel === item.id ? ' on' : '') + (picked ? ' sms' : '') + '" data-id="' + item.id + '" onclick="rsFocus(\'' + item.id + '\')">'
     + thumb
     + '<div class="nm"><span class="rs-card-num ' + (item.kind === 'fuel' ? 'fuel' : 'road') + '">' + (item.num || '') + '</span>' + rsEsc(item.name) + '</div>'
     + rsNavLinks(item, true)
@@ -565,6 +589,116 @@ function rsAddKindHint() {
   document.getElementById('rsAddAddr').placeholder = kind === 'fuel' ? 'Address (required)' : 'Address (optional)';
 }
 
+function rsSmsOpen() {
+  var box = document.getElementById('rsSmsBox');
+  if (box) { box.classList.add('on'); box.scrollIntoView({ block: 'nearest' }); }
+}
+function rsSmsItem(id) {
+  var found = null;
+  rsAll().forEach(function(item){ if (item.id === id) found = item; });
+  return found;
+}
+function rsSmsBlock(item) {
+  var lines = [(item.num ? item.num + '. ' : '') + (item.name || 'Location')];
+  if (item.address) lines.push(item.address);
+  if (item.phone) lines.push(item.phone);
+  lines.push('Maps: ' + rsMapsUrl(item));
+  lines.push('Waze: ' + rsWazeUrl(item));
+  return lines.join('\n');
+}
+function rsSmsDraft() {
+  var body = document.getElementById('rsSmsBody');
+  var count = document.getElementById('rsSmsCount');
+  if (count) count.textContent = String(RS_SMS_IDS.length);
+  if (!body) return;
+  if (!RS_SMS_IDS.length) { body.value = ''; return; }
+  var blocks = [];
+  RS_SMS_IDS.forEach(function(id){
+    var item = rsSmsItem(id);
+    if (item) blocks.push(rsSmsBlock(item));
+  });
+  body.value = 'MVPG location' + (blocks.length > 1 ? 's' : '') + ':\n\n' + blocks.join('\n\n');
+}
+function rsSmsToggle(id, on) {
+  var at = RS_SMS_IDS.indexOf(id);
+  if (on && at < 0 && RS_SMS_IDS.length >= 8) {
+    rsToast('Select up to 8 locations in one text', false);
+    rsRenderList();
+    return;
+  }
+  if (on && at < 0) RS_SMS_IDS.push(id);
+  if (!on && at >= 0) RS_SMS_IDS.splice(at, 1);
+  rsSmsOpen();
+  rsSmsDraft();
+  rsRenderList();
+}
+function rsSmsSelectFuel() {
+  rsAll().forEach(function(item){
+    if (item.kind === 'fuel' && rsVisible(item) && RS_SMS_IDS.indexOf(item.id) < 0 && RS_SMS_IDS.length < 8) RS_SMS_IDS.push(item.id);
+  });
+  rsSmsOpen();
+  rsSmsDraft();
+  rsRenderList();
+}
+function rsSmsClear() {
+  RS_SMS_IDS = [];
+  rsSmsDraft();
+  rsRenderList();
+}
+function rsSmsPickDa() {
+  var sel = document.getElementById('rsSmsEmp');
+  var phone = document.getElementById('rsSmsPhone');
+  var opt = sel.options[sel.selectedIndex];
+  if (phone && opt) phone.value = opt.getAttribute('data-phone') || '';
+}
+function rsLoadDas() {
+  if (!RS_SMS_ON || typeof getEntityParams !== 'function') return;
+  var open = document.getElementById('rsSmsOpen');
+  var box = document.getElementById('rsSmsBox');
+  if (open) open.style.display = '';
+  if (box) box.classList.add('on');
+  var xhr = new XMLHttpRequest();
+  xhr.open('POST', '../servlet/MVPGServlet', true);
+  xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+  xhr.onload = function(){
+    var rows = [];
+    try { rows = JSON.parse(xhr.responseText || '[]'); } catch (e) {}
+    var sel = document.getElementById('rsSmsEmp');
+    if (!sel) return;
+    var html = '<option value="">Select DA</option>';
+    rows.forEach(function(row){
+      html += '<option value="' + rsEsc(row.id) + '" data-phone="' + rsEsc(row.phone) + '">' + rsEsc(row.name) + ' · ' + rsEsc(row.phone) + '</option>';
+    });
+    sel.innerHTML = html;
+  };
+  xhr.send('submitType=10&controller=RoadsideAssistance&requestType=daPhones' + getEntityParams());
+}
+function rsSendSms() {
+  if (!RS_SMS_IDS.length) { rsToast('Select at least one location', false); return; }
+  var body = (document.getElementById('rsSmsBody').value || '').trim();
+  var phone = document.getElementById('rsSmsPhone').value || '';
+  var emp = document.getElementById('rsSmsEmp').value || '';
+  if (!body) { rsToast('The message is empty', false); return; }
+  if (phone.replace(/\D/g, '').length < 10 && !emp) { rsToast('Select a DA or enter a mobile number', false); return; }
+  var btn = document.getElementById('rsSmsSend');
+  btn.disabled = true;
+  var xhr = new XMLHttpRequest();
+  xhr.open('POST', '../servlet/MVPGServlet', true);
+  xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+  xhr.onload = function(){
+    btn.disabled = false;
+    var txt = xhr.responseText || '';
+    var ok = /<status>success<\/status>/.test(txt);
+    var mesg = /<mesg>([^<]*)<\/mesg>/.exec(txt);
+    rsToast(mesg && mesg[1] ? mesg[1].replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>') : (ok ? 'SMS sent' : 'SMS was not sent'), ok);
+  };
+  xhr.onerror = function(){ btn.disabled = false; rsToast('SMS was not sent', false); };
+  xhr.send('submitType=10&controller=RoadsideAssistance&requestType=sendLocationSMS'
+    + '&employeeID=' + encodeURIComponent(emp)
+    + '&mobile=' + encodeURIComponent(phone)
+    + '&message=' + encodeURIComponent(body)
+    + getEntityParams());
+}
 function rsToast(msg, ok) {
   if (typeof mvpxToast === 'function') mvpxToast(msg, ok !== false);
   else alert(msg);
@@ -831,6 +965,7 @@ function rsBase(mode) {
     rsAddMarker(item);
   });
   rsRenderList();
+  rsLoadDas();
   setTimeout(function(){
     rsMap.invalidateSize();
     rsFit();

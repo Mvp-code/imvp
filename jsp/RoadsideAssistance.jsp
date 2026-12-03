@@ -17,6 +17,7 @@
   request.setAttribute("loginUserID", rsLoginUserID);
   request.setAttribute("shellNoForm", "yes");
   request.setAttribute("hideTopbarSearch", "yes");
+  request.setAttribute("rsSmsEnabled", "yes");
 %>
 <jsp:useBean id="_recordBean" class="com.beans.SearchBean" scope="request" />
 <%
