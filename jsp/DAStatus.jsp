@@ -302,8 +302,7 @@ input, select, textarea, .da-flt, .cmt, .statusSel {
       <%}%>
     </select>
     <select class="da-flt" id="filterStatus" onchange="applyFilters()">
-      <option value="">All</option>
-      <option value="Not Confirmed, Available" selected>Not Confirmed, Available</option>
+      <option value="" selected>All</option>
       <option value="Available">Available</option>
       <option value="Available - No block">Available - No block</option>
       <option value="Confirmed">Confirmed</option>
@@ -509,9 +508,7 @@ function applyFilters() {
     var st  = (r.dataset.statusRaw || r.dataset.st || '').toLowerCase();
     var wv  = r.dataset.wave  || '';
     var stOk = true;
-    if (_st.status === 'not confirmed, available' || _st.status === 'not confirmed,available') {
-      stOk = (st === 'not confirmed' || st === 'available');
-    } else if (_st.status) {
+    if (_st.status) {
       stOk = (st === _st.status);
     }
     var vis = (!_st.emp || nm.includes(_st.emp))
@@ -545,8 +542,6 @@ function updateStatCounts() {
 }
 
 var statusLabels = {
-  'not confirmed, available':'Not Confirmed, Available',
-  'not confirmed,available':'Not Confirmed, Available',
   available:'Available',
   'available - no block':'Available - No block',
   confirmed:'Confirmed',

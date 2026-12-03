@@ -140,10 +140,6 @@ public class DAStatusDAO extends MVPGDAO {
 		condQry += db.getIDInCondQuery(searchBean.getSrhEmployeeID(),
 				"A.EMPLOYEEID");
 
-		if (searchBean.getSrhStatus().length() == 0) {
-			searchBean.setSrhStatus("Not Confirmed,Available");
-		}
-
 		if ("All".equalsIgnoreCase(searchBean.getSrhStatus()))
 			searchBean.setSrhStatus("");
 

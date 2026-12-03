@@ -115,9 +115,9 @@
     <div class="rs-side">
       <div class="rs-tools">
         <input class="rs-flt" id="rsQ" placeholder="Search vendor, town, or station" oninput="rsFilter()">
-        <button type="button" class="rs-chip on" data-layer="all" onclick="rsLayer(this,'all')">All</button>
+        <button type="button" class="rs-chip" data-layer="all" onclick="rsLayer(this,'all')">All</button>
         <button type="button" class="rs-chip" data-layer="road" onclick="rsLayer(this,'road')">Roadside</button>
-        <button type="button" class="rs-chip" data-layer="fuel" onclick="rsLayer(this,'fuel')">Fuel</button>
+        <button type="button" class="rs-chip on" data-layer="fuel" onclick="rsLayer(this,'fuel')">Fuel</button>
         <a class="btn2" href="https://lsphelp.iconnectdata.com/approved-locations/" target="_blank" rel="noopener" title="Search WEX approved pumps by station code (DNK7)">Search approved fuel</a>
         <a class="btn2" id="rsGasMaps" href="https://www.google.com/maps/search/gas+stations/@40.72,-74.68,11z" target="_blank" rel="noopener">Search gas on Maps</a>
         <button type="button" class="btn2 primary" id="rsAddBtn" onclick="rsToggleAdd()">Add to map</button>
@@ -334,7 +334,7 @@ var RS_FUEL = [
   {id:'shellalla', kind:'fuel', allowed:true, north:true, name:'Shell Allamuchy', address:'1707 Route 517, Allamuchy, NJ 07820', lat:40.92150, lng:-74.81200, area:'Gained north · WEX DNJ7'}
 ];
 
-var rsLayerMode = 'all';
+var rsLayerMode = 'fuel';
 var rsMap, rsMarkers = {}, rsSel = null;
 var RS_STORE = 'mvpx_rs_map_v1';
 var RS_HIDDEN = [];
