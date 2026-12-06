@@ -683,6 +683,35 @@ public class AdminVehicleDAO extends MVPGDAO {
 						.append(jsEsc(getListData(t, 1))).append("\",\"m\":\"")
 						.append(jsEsc(getListData(t, 2))).append("\"}");
 			}
+			StringBuilder photos = new StringBuilder();
+			try {
+				List pr = db.selectAsList("SELECT T.COMMONUPLOADSTRANSID, "
+						+ "IFNULL(DATE_FORMAT(O.CLOCKOUTTIME,'%m/%d/%Y %l:%i %p'),''), "
+						+ "IFNULL(O.DISPATCHERREMARKS,''), IFNULL(T.UPLOAD_NAME,'') "
+						+ "FROM dacheckin C "
+						+ "JOIN dacheckout O ON O.DACHECKINID=C.DACHECKINID AND O.STATUS!="
+						+ RecordStatus.DELETE + " "
+						+ "JOIN COMMONUPLOADS U ON U.MODULE='DACheckout' "
+						+ "AND U.MODULEID=O.DACHECKOUTID AND U.STATUS!="
+						+ RecordStatus.DELETE + " "
+						+ "JOIN COMMONUPLOADSTRANS T ON T.COMMONUPLOADSID=U.COMMONUPLOADSID "
+						+ "AND T.STATUS!=" + RecordStatus.DELETE
+						+ " AND T.UPLOADTYPE='Returns Photo' "
+						+ "WHERE C.VEHICLEID=" + recordID + " AND C.ENTITYID="
+						+ entityID + " AND C.STATUS!=" + RecordStatus.DELETE
+						+ " ORDER BY O.CLOCKOUTTIME DESC LIMIT 40", 4);
+				for (int i = 0; i < pr.size(); i++) {
+					List t = (List) pr.get(i);
+					String pid = getListData(t, 0);
+					if (!pid.matches("\\d+"))
+						continue;
+					photos.append(photos.length() > 0 ? "," : "").append("{\"id\":\"")
+							.append(pid).append("\",\"d\":\"")
+							.append(jsEsc(getListData(t, 1))).append("\",\"note\":\"")
+							.append(jsEsc(getListData(t, 2))).append("\",\"name\":\"")
+							.append(jsEsc(getListData(t, 3))).append("\"}");
+				}
+			} catch (Exception ignorePhotos) { }
 			String regPdf = "";
 			String vehRoPdf = "";
 			try {
@@ -699,7 +728,8 @@ public class AdminVehicleDAO extends MVPGDAO {
 			} catch (Exception ignore) { }
 			return o.append("],\"regPdf\":\"").append(jsEsc(regPdf))
 					.append("\",\"roPdf\":\"").append(jsEsc(vehRoPdf))
-					.append("\"}").toString();
+					.append("\",\"photos\":[").append(photos)
+					.append("]}").toString();
 		}
 
 		if ("vehDispatchers".equalsIgnoreCase(requestType)) {

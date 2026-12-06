@@ -1677,6 +1677,23 @@ function vhHist(id, name) {
     h += docStrip || '<div class="msg" style="color:#94a3b8;">No registration / RO / oil documents on file yet.</div>';
     h += '</div>';
 
+    h += '<div class="vh-step">Inspection photos</div>';
+    var photos = d.photos || [];
+    if (!photos.length) {
+      h += '<div class="it"><div class="msg">No inspection photos from checkout yet.</div></div>';
+    }
+    photos.forEach(function(p){
+      if (!/^\d+$/.test(String(p.id || ''))) return;
+      var note = (p.note || '').trim();
+      if (/^Returns Board: all good$/i.test(note)) note = '';
+      var extra = (typeof getPageSubmitFormValues === 'function') ? getPageSubmitFormValues(true) : '';
+      var href = '../servlet/MVPGServlet?submitType=9&controller=CommonUpload&recordID=' + p.id + extra;
+      h += '<div class="it"><div class="top"><span>' + vhEsc(p.d || '') + '</span></div>'
+         + (note ? '<div class="msg">' + vhEsc(note) + '</div>' : '')
+         + '<div style="margin-top:6px"><a class="btn2 sm" target="_blank" rel="noopener" href="'
+         + vhEsc(href) + '">View photo</a></div></div>';
+    });
+
     h += '<div class="vh-step">Maintenance records (' + window.VH_HX_RECS.length + ')</div>';
     if (!window.VH_HX_RECS.length) h += '<div class="it"><div class="msg">No maintenance logged yet.</div></div>';
     window.VH_HX_RECS.forEach(function(r, i){
