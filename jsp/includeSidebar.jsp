@@ -30,6 +30,9 @@
   <a class="sb-item<%="Incident".equals(_sbPage)?" active":""%>" href="<%=_sbServlet%>Incident">
     <span class="sb-icon"><i class="fas fa-exclamation-triangle"></i></span><span class="sb-label">Incident</span>
   </a>
+  <a class="sb-item<%="RescueSupport".equals(_sbPage)?" active":""%>" href="<%=_sbServlet%>RescueSupport">
+    <span class="sb-icon"><i class="fas fa-life-ring"></i></span><span class="sb-label">Rescue Support</span>
+  </a>
   <a class="sb-item<%="DACheckin".equals(_sbPage)?" active":""%>" href="<%=_sbServlet%>DACheckin">
     <span class="sb-icon"><i class="fas fa-sign-in-alt"></i></span><span class="sb-label">DA Checkins</span>
   </a>

@@ -29,6 +29,11 @@ public class MVPGServlet extends HttpServlet {
 	public void init(ServletConfig config) throws ServletException {
 		super.init(config);
 		ApplicationConfig.update(config);
+		try {
+			com.tools.RescueAlertScheduler.start();
+		} catch (Throwable t) {
+			t.printStackTrace();
+		}
 	}
 
 	@Override

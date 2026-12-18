@@ -36,6 +36,11 @@ import com.tools.EmilyService;
  *   POST /api/ingest/heartbeat  params: tabOpen, loggedIn, queueDepth, version
  *       -> in-memory (drives LIVE/OFFLINE chip; not persisted)
  *   GET  /api/ingest/status     -> last heartbeat + today's capture counts
+ *   POST /api/ingest/cortex-snapshot  body: Cortex Delivery Execution JSON
+ *       -> cortex_snapshot + cortex_driver, matched to EMPLOYEE.
+ *       Header X-INGEST-KEY must match emily_config.INGEST_KEY or
+ *       the MVPX_CORTEX_INGEST_KEY environment variable.
+ *       Optional query: entityID (default 1), user (default cortex-sync).
  *
  * Phase A stores payloads verbatim - no JSON parsing server-side. Parser v1
  * (/amzl-itineraries upsert) arrives with Phase B once amzl_raw shows us the
@@ -75,9 +80,7 @@ public class IngestApiServlet extends HttpServlet {
 		long t0 = System.currentTimeMillis();
 
 		try {
-			String key = req.getHeader("X-INGEST-KEY");
-			String expected = svc.cfg("INGEST_KEY");
-			if (expected.length() == 0 || !expected.equals(key)) {
+			if (!ingestAuthorized(req.getHeader("X-INGEST-KEY"))) {
 				res.setStatus(401);
 				out.print("{\"error\":\"unauthorized\"}");
 				return;
@@ -304,6 +307,33 @@ public class IngestApiServlet extends HttpServlet {
 				logIngest("process", 0, 0, "OK",
 						(int) (System.currentTimeMillis() - t0));
 				out.print("{\"ok\":true,\"summary\":" + EmilyService.js(summary) + "}");
+
+			} else if (path.equals("/cortex-snapshot")) {
+				String entityID = p(req, "entityID");
+				if (entityID.length() == 0)
+					entityID = "1";
+				if (!entityID.matches("[0-9]{1,8}")) {
+					res.setStatus(400);
+					out.print("{\"error\":\"entityID must be numeric\"}");
+					return;
+				}
+				String body = readBody(req);
+				if (body.trim().length() == 0) {
+					res.setStatus(400);
+					out.print("{\"error\":\"empty body\"}");
+					return;
+				}
+				String user = p(req, "user");
+				if (user.length() == 0)
+					user = "cortex-sync";
+				String json = new com.dataobjects.RescueSupportDAO().ingestPayload(body,
+						"json", "api", user, entityID);
+				boolean ok = json.indexOf("\"ok\":true") >= 0;
+				logIngest("cortex-snapshot", 1, ok ? 1 : 0, ok ? "OK" : "ERR",
+						(int) (System.currentTimeMillis() - t0));
+				if (!ok)
+					res.setStatus(400);
+				out.print(json);
 
 			} else if (path.equals("/status")) {
 				long ageSec = hbAt == 0 ? -1
@@ -636,5 +666,21 @@ public class IngestApiServlet extends HttpServlet {
 	private static String p(HttpServletRequest req, String name) {
 		String v = req.getParameter(name);
 		return v == null ? "" : v.trim();
+	}
+
+	/** emily_config.INGEST_KEY, or MVPX_CORTEX_INGEST_KEY when that is set. */
+	private boolean ingestAuthorized(String key) {
+		if (key == null || key.trim().length() == 0)
+			return false;
+		String presented = key.trim();
+		String expected = "";
+		try {
+			expected = svc.cfg("INGEST_KEY");
+		} catch (Exception ignore) {
+		}
+		if (expected != null && expected.length() > 0 && expected.equals(presented))
+			return true;
+		String env = System.getenv("MVPX_CORTEX_INGEST_KEY");
+		return env != null && env.trim().length() > 0 && env.trim().equals(presented);
 	}
 }

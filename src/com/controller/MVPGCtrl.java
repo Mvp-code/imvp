@@ -141,6 +141,7 @@ public class MVPGCtrl extends MainCtrl {
 		params.getRequest().setAttribute(ATT_SEARCH_BEAN, searchBean);
 		params.setSubmitType(SubmitType.SEARCH);
 		if ("EmployeeDashboard".equalsIgnoreCase(params.getController())
+				|| "RescueSupport".equalsIgnoreCase(params.getController())
 				|| "StationDashboard".equalsIgnoreCase(params.getController())
 				|| "ReturnsBoard".equalsIgnoreCase(params.getController())
 				|| "WaveSheet".equalsIgnoreCase(params.getController())

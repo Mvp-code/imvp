@@ -140,6 +140,7 @@ def build_nav_routes(tech_admin: bool = False) -> List[NavRoute]:
     admin_sub = ADMIN_TABS_TECH if tech_admin else ADMIN_TABS_STANDARD
     routes: List[NavRoute] = [
         _servlet("Incident", "Operation", "Incident"),
+        _servlet("Rescue Support", "Operation", "RescueSupport"),
         _servlet("DA Checkins", "Operation", "DACheckin"),
         _servlet("DA Confirmations", "Operation", "DAStatus"),
         _servlet("DA Checkouts", "Operation", "DACheckout"),
