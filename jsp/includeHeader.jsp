@@ -53,6 +53,7 @@ String trainingTabsInfo = "DA Standard Work~<i class='fa fa-id-badge' aria-hidde
 String moduleArray[][] = new String[][] {
   {"section:Operation", "", ""},
   {"Incident",        "Incident",          "<i class='fa fa-exclamation-triangle' aria-hidden='true'></i>"},
+  {"Rescue Support",  "RescueSupport",     "<i class='fa fa-life-ring' aria-hidden='true'></i>"},
   {"DA Checkins",     "DACheckin",         "<i class='fa fa-sign-in' aria-hidden='true'></i>"},
   {"DA Confirmations","DAStatus",          "<i class='fa fa-check-circle' aria-hidden='true'></i>"},
   {"DA Checkouts",    "DACheckout",        "<i class='fa fa-sign-out' aria-hidden='true'></i>"},
